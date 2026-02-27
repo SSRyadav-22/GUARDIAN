@@ -2,8 +2,8 @@ import cv2
 from ultralytics import YOLO
 
 # CONFIG
-VIDEO_PATH = "input_video/dashcam_footage.mp4"
-MODEL_PATH = "models/best.pt"
+VIDEO_PATH = "../input_video/dashcam_footage.mp4"
+MODEL_PATH = "../models/best.pt"
 
 def debug():
     model = YOLO(MODEL_PATH)

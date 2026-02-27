@@ -7,12 +7,13 @@ from src.ocr_utils import PlateReader
 from ultralytics import YOLO
 
 # CONFIGURATION
-VIDEO_PATH = "input_video/dashcam_footage.mp4"
-MODEL_PATH = "models/best.pt"
-OUTPUT_CSV = "output/violation_log.csv"
-OUTPUT_FRAMES = "output/frames/"
+VIDEO_PATH = "../input_video/dashcam_footage.mp4" 
+MODEL_PATH = "../models/best.pt" 
+OUTPUT_CSV = "../output/violation_log.csv"
+OUTPUT_FRAMES = "../output/frames/"
 
 # Ensure output directories exist
+os.makedirs("../output", exist_ok=True)
 os.makedirs(OUTPUT_FRAMES, exist_ok=True)
 
 def main():

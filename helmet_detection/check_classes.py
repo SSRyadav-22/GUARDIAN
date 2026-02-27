@@ -2,7 +2,7 @@ from ultralytics import YOLO
 
 # Load the model
 # Make sure best.pt is inside the 'models' folder!
-model = YOLO("models/best.pt")
+model = YOLO("../models/best.pt")
 
 # Print the class names
 print("------------------------------------------------")

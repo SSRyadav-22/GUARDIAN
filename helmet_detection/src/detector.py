@@ -2,7 +2,7 @@ import cv2
 from ultralytics import YOLO
 
 class TrafficDetector:
-    def __init__(self, model_path):
+    def __init__(self, model_path="../models/best.pt"): # <-- UPDATED DEFAULT PATH
         # Load the custom trained YOLO model
         self.model = YOLO(model_path)
         

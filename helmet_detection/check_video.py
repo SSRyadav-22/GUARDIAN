@@ -2,7 +2,7 @@ import cv2
 import os
 
 # Define the path exactly as your main code uses it
-video_path = "input_video/dashcam_footage.mp4"
+video_path = "../input_video/dashcam_footage.mp4"
 
 print("--- DIAGNOSTIC START ---")
 
