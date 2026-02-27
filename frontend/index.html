@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GUARDIAN | Login</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="login-body">
+    <div class="login-container">
+        <div class="login-header">
+            <h1>GUARDIAN</h1>
+            <p>Intelligent Transport Monitoring</p>
+        </div>
+        <form id="loginForm">
+            <div class="input-group">
+                <label for="username">Admin ID</label>
+                <input type="text" id="username" placeholder="Enter your ID" required>
+            </div>
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn-primary">Access System</button>
+            <p id="errorMessage" class="error-text"></p>
+        </form>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

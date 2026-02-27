@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GUARDIAN | Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="dashboard-body">
+    
+    <nav class="sidebar">
+        <div class="brand">
+            <h2>GUARDIAN</h2>
+        </div>
+        <ul class="nav-links">
+            <li class="active"><a href="#">Live City Feed</a></li>
+            <li><a href="#">School Transport</a></li>
+            <li><a href="#">Corporate Fleets</a></li>
+            <li><a href="#" id="viewLogsBtn">Violation Logs</a></li>
+        </ul>
+        <div class="logout">
+            <button id="logoutBtn" class="btn-secondary">Logout</button>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <header>
+            <h2>City Traffic Overview</h2>
+            <div class="user-profile">Status: <strong>Active Monitoring</strong></div>
+        </header>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <h3>Active Vehicles</h3>
+                <p>124</p>
+            </div>
+            <div class="stat-card alert-card">
+                <h3>Accidents Today</h3>
+                <p>0</p>
+            </div>
+            <div class="stat-card warning-card">
+                <h3>Helmet Violations</h3>
+                <p>12</p>
+            </div>
+        </section>
+
+        <section class="feed-grid">
+            <div class="video-section">
+                <div class="video-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3>Live AI Camera Feed</h3>
+                    
+                    <div class="upload-controls">
+                        <input type="file" id="videoUpload" accept="video/mp4,video/avi" style="display: none;">
+                        <button id="uploadBtn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
+                            Upload Dashcam Video
+                        </button>
+                    </div>
+                </div>
+
+                <div class="video-placeholder" id="videoContainer">
+                    <p id="videoStatus">Awaiting Video Upload...</p>
+                    <video id="aiVideo" controls autoplay style="display: none; width: 100%; height: auto; max-height: 700px; object-fit: contain; background-color: #000;"></video>
+                </div>
+            </div>
+
+            <div class="alerts-section">
+                <h3>Real-Time Alerts</h3>
+                <ul class="alert-list" id="alertList">
+                    </ul>
+            </div>
+        </section>
+    </main>
+    <div id="logsModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeLogsBtn">&times;</span>
+            <h2 style="color: var(--primary); margin-bottom: 1rem;">Detailed Violation Log</h2>
+            <div style="overflow-x: auto;">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Violation Type</th>
+                            <th>Description</th>
+                            <th>Evidence (Click to Enlarge)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTableBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

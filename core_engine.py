@@ -1,0 +1,143 @@
+import cv2
+import sys
+import os
+from ultralytics import YOLO
+
+# Explicitly import from your subfolders
+from helmet_detection.src.detector import TrafficDetector
+from accident_detection.accident_detector import AccidentDetector
+
+class DualEngine:
+    def __init__(self):
+        print("🧠 Initializing GUARDIAN Core Engine...")
+        
+        self.helmet_model = TrafficDetector(model_path="models/best.pt")
+        self.base_model = YOLO("models/yolov8n.pt")
+        
+        self.accident_detector = AccidentDetector()
+        self.target_classes = [0, 1, 2, 3, 5, 7] 
+        self.global_crashed_ids = set()
+        
+        # --- NEW: CRASH COOLDOWN TIMER ---
+        self.crash_cooldown = 0 
+
+    def process_video(self, video_path):
+        cap = cv2.VideoCapture(video_path)
+        
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        fps = int(cap.get(cv2.CAP_PROP_FPS))
+        if fps == 0: fps = 30
+        
+        os.makedirs("output/frames", exist_ok=True)
+        out_path = "output/processed_video.mp4"
+        
+        fourcc = cv2.VideoWriter_fourcc(*'avc1')
+        out = cv2.VideoWriter(out_path, fourcc, fps, (width, height))
+
+        frame_count = 0
+        print(f"🎬 Starting AI Video Processing ({width}x{height} at {fps} FPS)...")
+
+        session_logs = []
+        logged_helmet_ids = set() 
+        self.global_crashed_ids = set()
+        self.crash_cooldown = 0 # Reset cooldown for new video
+
+        from datetime import timedelta
+
+        while cap.isOpened():
+            ret, frame = cap.read()
+            if not ret:
+                break
+                
+            frame_count += 1
+            timestamp = str(timedelta(seconds=frame_count/fps)).split(".")[0]
+
+            # Decrease cooldown timer every frame
+            if self.crash_cooldown > 0:
+                self.crash_cooldown -= 1
+
+            # --- HELMET DETECTION ---
+            helmet_results = self.helmet_model.model.track(frame, persist=True, verbose=False, conf=0.4)
+            
+            if helmet_results and helmet_results[0].boxes and helmet_results[0].boxes.id is not None:
+                boxes = helmet_results[0].boxes
+                track_ids = boxes.id.int().cpu().tolist()
+                class_ids = boxes.cls.int().cpu().tolist()
+                xyxys = boxes.xyxy.cpu().tolist()
+
+                for box, track_id, cls_id in zip(xyxys, track_ids, class_ids):
+                    x1, y1, x2, y2 = [int(coord) for coord in box]
+                    if cls_id == 1: 
+                        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 165, 255), 2)
+                        cv2.putText(frame, f"No Helmet! ID:{track_id}", (x1, y1-10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 165, 255), 2)
+                        
+                        if track_id not in logged_helmet_ids:
+                            logged_helmet_ids.add(track_id)
+                            img_name = f"helmet_{track_id}_{frame_count}.jpg"
+                            cv2.imwrite(f"output/frames/{img_name}", frame)
+                            session_logs.append({
+                                "time": timestamp,
+                                "type": "helmet",
+                                "text": f"Helmet Violation Detected (ID: {track_id})",
+                                "image": f"http://127.0.0.1:5000/frames/{img_name}"
+                            })
+                    elif cls_id == 0: 
+                        cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 0, 0), 2)
+
+            # --- ACCIDENT DETECTION ---
+            acc_results = self.base_model.track(frame, persist=True, classes=self.target_classes, verbose=False, conf=0.3)
+            detections = []
+            
+            if acc_results and acc_results[0].boxes and acc_results[0].boxes.id is not None:
+                boxes = acc_results[0].boxes
+                track_ids = boxes.id.int().cpu().tolist()
+                class_ids = boxes.cls.int().cpu().tolist()
+                xyxys = boxes.xyxy.cpu().tolist()
+                names = self.base_model.names
+
+                for box, track_id, cls_id in zip(xyxys, track_ids, class_ids):
+                    detections.append({
+                        'box': [int(b) for b in box],
+                        'cls_id': cls_id, 'track_id': track_id, 'label': names[cls_id]
+                    })
+
+            frame, accident_detected, new_crashed_ids = self.accident_detector.detect(frame, detections)
+            
+            if accident_detected:
+                new_unique_crashes = new_crashed_ids - self.global_crashed_ids
+                
+                # --- NEW LOGIC: ONLY LOG IF OFF COOLDOWN ---
+                if new_unique_crashes and self.crash_cooldown == 0:
+                    self.global_crashed_ids.update(new_crashed_ids)
+                    
+                    # Activate a 4-second cooldown (fps * 4 frames) to prevent spam
+                    self.crash_cooldown = int(fps * 4)
+                    
+                    # LOG THE EVIDENCE
+                    img_name = f"crash_{frame_count}.jpg"
+                    cv2.imwrite(f"output/frames/{img_name}", frame)
+                    session_logs.append({
+                        "time": timestamp,
+                        "type": "crash",
+                        "text": f"Accident Detected! IDs: {list(new_unique_crashes)}",
+                        "image": f"http://127.0.0.1:5000/frames/{img_name}"
+                    })
+                
+            for det in detections:
+                x1, y1, x2, y2 = det['box']
+                track_id = det['track_id']
+                if track_id in self.global_crashed_ids:
+                    cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2) 
+                else:
+                    cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 1)
+
+            out.write(frame)
+
+            if frame_count % 30 == 0:
+                print(f"⏳ Processed {frame_count} frames...")
+
+        cap.release()
+        out.release()
+        print(f"✅ Processing complete! Logged {len(session_logs)} violations.")
+        return out_path, session_logs
