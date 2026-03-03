@@ -11,6 +11,8 @@ __pycache__/
 # Heavy Model Weights
 *.pt
 runs/
+models/*.pt
+models/*.onnx
 
 # Media & Datasets
 input_video/
@@ -21,6 +23,7 @@ output/
 *.jpeg
 *.png
 *.csv
+*.webm
 
 # OS Generated Files
 .DS_Store

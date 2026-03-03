@@ -32,16 +32,20 @@
 
         <section class="stats-grid">
             <div class="stat-card">
-                <h3>Active Vehicles</h3>
-                <p>124</p>
+                <h3>Total Vehicles</h3>
+                <h2 id="statVehicles">0</h2> 
             </div>
-            <div class="stat-card alert-card">
-                <h3>Accidents Today</h3>
-                <p>0</p>
+            <div class="stat-card">
+                <h3>Crashes Detected</h3>
+                <h2 id="statCrashes">0</h2> 
             </div>
-            <div class="stat-card warning-card">
+            <div class="stat-card">
                 <h3>Helmet Violations</h3>
-                <p>12</p>
+                <h2 id="statHelmets">0</h2> 
+            </div>
+            <div class="stat-card">
+                <h3>Behavior Alerts</h3>
+                <h2 id="statBehavior">0</h2> 
             </div>
         </section>
 
@@ -55,6 +59,7 @@
                         <select id="cameraType" style="margin-bottom: 1rem; padding: 0.5rem; border-radius: 6px; background: var(--bg-dark); color: white; border: 1px solid var(--border); width: 100%;">
                             <option value="exterior">Exterior Camera (Traffic/Road)</option>
                             <option value="interior">Interior Camera (Bus/Classroom)</option>
+                            <option value="interior_driver">Interior Camera (Driver Cabin)</option>
                         </select>
                         <button id="uploadBtn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
                             Upload Dashcam Video

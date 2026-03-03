@@ -153,6 +153,36 @@ document.addEventListener("DOMContentLoaded", () => {
                     // SAVE LOGS GLOBALLY FOR THE MODAL
                     globalSessionLogs = data.logs; 
                     
+                    // --- NEW: Check if there is a video to show ---
+                    if (data.video_url) {
+                        videoStatus.style.display = "none";
+                        if (aiVideo) {
+                            aiVideo.style.display = "block";
+                            aiVideo.src = data.video_url + "?" + new Date().getTime(); 
+                        }
+                    } else {
+                        // Hide player and show storage optimized message
+                        if (aiVideo) aiVideo.style.display = "none";
+                        videoStatus.textContent = "✅ Processing Complete. (Video stream disabled to optimize storage for Driver Cabin). Check violation logs below.";
+                        videoStatus.style.color = "#10b981"; // Make text green
+                        videoStatus.style.display = "block";
+                    }
+
+                    // --- NEW: UPDATE THE DASHBOARD STAT NUMBERS ---
+                    if (data.stats) {
+                        const vehEl = document.getElementById("statVehicles");
+                        if (vehEl) vehEl.textContent = data.stats.vehicles;
+                        
+                        const crashEl = document.getElementById("statCrashes");
+                        if (crashEl) crashEl.textContent = data.stats.crashes;
+                        
+                        const helmetEl = document.getElementById("statHelmets");
+                        if (helmetEl) helmetEl.textContent = data.stats.helmets;
+
+                        const behaviorEl = document.getElementById("statBehavior");
+                        if (behaviorEl) behaviorEl.textContent = data.stats.behaviors;
+                    }
+
                     videoStatus.style.display = "none";
                     if (aiVideo) {
                         aiVideo.style.display = "block";

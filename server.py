@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
 import os
 import sqlite3
@@ -69,15 +69,19 @@ def upload_video():
     
     print(f"🚀 [3] HANDING OFF TO AI ENGINE (Mode: {camera_type.upper()})...")
     try:
-        # --- NEW: Pass the camera_type into the engine ---
-        output_file_path, logs = engine.process_video(save_path, camera_type)
-        print(f"🎉 [4] AI FINISHED! Output at: {output_file_path} | Generated {len(logs)} logs.")
+        output_file_path, logs, stats = engine.process_video(save_path, camera_type)
+        print(f"🎉 [4] AI FINISHED! Generated {len(logs)} logs.")
+        
+        # --- NEW: Only send a video URL if a video was actually saved ---
+        final_video_url = "http://127.0.0.1:5000/get_video" if output_file_path else None
         
         return jsonify({
             "message": "Success", 
-            "video_url": "http://127.0.0.1:5000/get_video",
-            "logs": logs
+            "video_url": final_video_url, # Pass the dynamic URL
+            "logs": logs,
+            "stats": stats 
         }), 200
+    
     except Exception as e:
         print(f"❌ [FATAL AI ERROR] The engine crashed: {e}")
         return jsonify({"error": "AI Processing failed"}), 500
@@ -87,7 +91,13 @@ def upload_video():
 # ==========================================
 @app.route('/get_video')
 def get_video():
-    return send_file("output/processed_video.mp4", mimetype='video/mp4')
+    # We must explicitly tell it to look for the .webm file and send the correct mimetype!
+    video_path = os.path.join("output", "processed_video.webm")
+    
+    if os.path.exists(video_path):
+        return send_file(video_path, mimetype='video/webm')
+    else:
+        return "Video processing failed or not found", 404
 
 @app.route('/frames/<filename>')
 def get_frame(filename):
@@ -96,6 +106,11 @@ def get_frame(filename):
 @app.route('/behavior/<filename>')
 def get_behavior_frame(filename):
     return send_file(os.path.join("output", "behavior", filename), mimetype='image/jpeg')
+
+@app.route('/screenshots/<path:filename>')
+def serve_screenshots(filename):
+    # This tells Flask exactly where to find the driver violation images!
+    return send_file(os.path.join("output", "screenshots", filename), mimetype='image/jpeg')
 
 # ==========================================
 # 4. WHATSAPP SOS API (TWILIO & CLOUD UPLOAD)
