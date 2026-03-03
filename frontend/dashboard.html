@@ -52,6 +52,10 @@
                     
                     <div class="upload-controls">
                         <input type="file" id="videoUpload" accept="video/mp4,video/avi" style="display: none;">
+                        <select id="cameraType" style="margin-bottom: 1rem; padding: 0.5rem; border-radius: 6px; background: var(--bg-dark); color: white; border: 1px solid var(--border); width: 100%;">
+                            <option value="exterior">Exterior Camera (Traffic/Road)</option>
+                            <option value="interior">Interior Camera (Bus/Classroom)</option>
+                        </select>
                         <button id="uploadBtn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
                             Upload Dashcam Video
                         </button>

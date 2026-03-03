@@ -267,6 +267,7 @@ header {
 
 .tag-helmet { color: var(--warning); font-weight: 600; }
 .tag-crash { color: var(--danger); font-weight: 600; }
+.tag-behavior { color: #d946ef; font-weight: 600; } /* Neon Purple */
 /* --- MODAL (POPUP) STYLES --- */
 .modal {
     display: none; 
