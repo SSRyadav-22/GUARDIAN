@@ -1,7 +1,1 @@
 Track ID,Timestamp,Violation,Vehicle Number (Detected),Evidence
-2,0:00:00,No Helmet,Error,../output/frames/violation_ID2_3.jpg
-3,0:00:00,No Helmet,Error,../output/frames/violation_ID3_18.jpg
-8,0:00:06,No Helmet,Error,../output/frames/violation_ID8_342.jpg
-11,0:00:08,No Helmet,Error,../output/frames/violation_ID11_420.jpg
-27,0:00:16,No Helmet,Error,../output/frames/violation_ID27_813.jpg
-28,0:00:17,No Helmet,Error,../output/frames/violation_ID28_870.jpg

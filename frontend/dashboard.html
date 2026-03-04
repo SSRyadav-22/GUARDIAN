@@ -6,6 +6,13 @@
     <title>GUARDIAN | Dashboard</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+    </style>
 </head>
 <body class="dashboard-body">
     
@@ -57,19 +64,27 @@
                     <div class="upload-controls">
                         <input type="file" id="videoUpload" accept="video/mp4,video/avi" style="display: none;">
                         <select id="cameraType" style="margin-bottom: 1rem; padding: 0.5rem; border-radius: 6px; background: var(--bg-dark); color: white; border: 1px solid var(--border); width: 100%;">
-                            <option value="exterior">Exterior Camera (Traffic/Road)</option>
-                            <option value="interior">Interior Camera (Bus/Classroom)</option>
-                            <option value="interior_driver">Interior Camera (Driver Cabin)</option>
+                            <option value="exterior_live">🔴 Exterior Camera (Live Crash Detection)</option>
+                            <option value="exterior_recorded">🎥 Exterior Camera (Recorded Helmet Detection)</option>
+                            <option value="interior">🚌 Interior Camera (Bus/Classroom Behavior)</option>
+                            <option value="interior_driver">🧑‍✈️ Interior Camera (Driver Cabin)</option>
                         </select>
-                        <button id="uploadBtn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
-                            Upload Dashcam Video
+                        <!-- Upload button: hidden when Live Crash Detection is selected -->
+                        <button id="uploadBtn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem; display: none;">
+                            Upload Recorded Video
                         </button>
+                        <!-- Live feed indicator: shown when Live Crash Detection is selected -->
+                        <div id="liveIndicator" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0;">
+                            <span style="width:10px; height:10px; background:#ef4444; border-radius:50%; display:inline-block; animation: pulse 1s infinite;"></span>
+                            <span style="color:#ef4444; font-weight:600; font-size:0.9rem;">LIVE — Awaiting phone stream via ngrok</span>
+                        </div>
                     </div>
                 </div>
 
                 <div class="video-placeholder" id="videoContainer">
                     <p id="videoStatus">Awaiting Video Upload...</p>
                     <video id="aiVideo" controls autoplay style="display: none; width: 100%; height: auto; max-height: 700px; object-fit: contain; background-color: #000;"></video>
+                    <img id="admin-live-screen" src="" style="display: none; width: 100%; border-radius: 8px; border: 2px solid #10b981;" alt="Live Bus Feed">
                 </div>
             </div>
 

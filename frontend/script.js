@@ -116,6 +116,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const videoStatus = document.getElementById("videoStatus");
     const aiVideo = document.getElementById("aiVideo");
 
+    const cameraTypeDropdown = document.getElementById("cameraType");
+    const liveIndicator      = document.getElementById("liveIndicator");
+
+    // Show/hide upload button vs live indicator based on dropdown selection
+    function updateModeUI() {
+        if (!cameraTypeDropdown) return;
+        const mode = cameraTypeDropdown.value;
+        if (mode === "exterior_live") {
+            // Live mode — hide upload, show live indicator, show live feed area
+            if (uploadBtn)      uploadBtn.style.display      = "none";
+            if (liveIndicator)  liveIndicator.style.display  = "flex";
+        } else {
+            // Recorded mode — show upload, hide live indicator
+            if (uploadBtn)      uploadBtn.style.display      = "block";
+            if (liveIndicator)  liveIndicator.style.display  = "none";
+        }
+    }
+
+    if (cameraTypeDropdown) {
+        cameraTypeDropdown.addEventListener("change", updateModeUI);
+        updateModeUI(); // Run once on page load
+    }
+
     if (uploadBtn && videoUpload) {
         uploadBtn.addEventListener("click", () => {
             videoUpload.click();
@@ -135,8 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const formData = new FormData();
             formData.append("video", file);
 
-            // Grab the dropdown selection (if it exists)
-            const cameraTypeDropdown = document.getElementById("cameraType");
+            // Append selected camera mode to form
             if (cameraTypeDropdown) {
                 formData.append("camera_type", cameraTypeDropdown.value);
             }
@@ -157,8 +179,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     if (data.video_url) {
                         videoStatus.style.display = "none";
                         if (aiVideo) {
+                            // ✅ FIX: Set attributes for proper browser streaming
                             aiVideo.style.display = "block";
-                            aiVideo.src = data.video_url + "?" + new Date().getTime(); 
+                            aiVideo.preload = "auto";
+                            aiVideo.setAttribute("playsinline", "");
+                            // Cache-bust so browser doesn't serve stale file
+                            aiVideo.src = data.video_url + "?t=" + new Date().getTime();
+                            aiVideo.load();
+                            aiVideo.play().catch(() => {}); // autoplay
                         }
                     } else {
                         // Hide player and show storage optimized message
@@ -183,11 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (behaviorEl) behaviorEl.textContent = data.stats.behaviors;
                     }
 
-                    videoStatus.style.display = "none";
-                    if (aiVideo) {
-                        aiVideo.style.display = "block";
-                        aiVideo.src = data.video_url + "?" + new Date().getTime(); 
-                    }
+                    // (video already set above)
 
                     // --- POPULATE REAL LOGS ON DASHBOARD SIDEBAR ---
                     const alertList = document.getElementById("alertList");
@@ -285,27 +309,167 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
-});
 
-// --- NEW: Global Function to Send SOS ---
-async function sendWhatsAppSOS(time, text, image_url) {
-    alert("⏳ Dispatching SOS to Ambulance...");
+    // ========================================================
+    // --- 7. LIVE SOCKET STREAM LOGIC (NEW!) ---
+    // ========================================================
+    const adminSocket = io("http://127.0.0.1:5000");
+    const adminLiveScreen = document.getElementById('admin-live-screen');
+    const existingVideoPlayer = document.querySelector('video'); 
+
+    adminSocket.on('admin_live_feed', function(data) {
+        // Hide the normal video player
+        if (existingVideoPlayer) {
+            existingVideoPlayer.style.display = 'none';
+        }
+        // Show the live stream screen and update the image 5 times a second!
+        if (adminLiveScreen) {
+            adminLiveScreen.style.display = 'block';
+            adminLiveScreen.src = data.image;
+        }
+    });
+
+    // --- CATCH THE LIVE CRASH ALERT! ---
+    adminSocket.on('live_crash_alert', function(data) {
+        console.log("🚨 CRASH SIGNAL RECEIVED FROM BACKEND:", data);
+        
+        // 1. Flash the screen red briefly to get the Admin's attention
+        const originalBg = document.body.style.backgroundColor;
+        document.body.style.transition = "background-color 0.2s";
+        document.body.style.backgroundColor = "#7f1d1d"; 
+        setTimeout(() => {
+            document.body.style.backgroundColor = originalBg; 
+        }, 500);
+
+        // 2. Add to Dashboard Alert List (Beside the video player)
+        const alertList = document.getElementById("alertList");
+        if (alertList) {
+            const li = document.createElement("li");
+            li.style.backgroundColor = "rgba(239, 68, 68, 0.2)"; // Red tint
+            li.style.borderLeft = "4px solid #ef4444";
+            li.style.padding = "10px";
+            li.style.marginBottom = "8px";
+            li.style.borderRadius = "4px";
+            
+            li.innerHTML = `
+                <span class="alert-time" style="color: #ef4444; font-weight: bold; animation: pulse 1s infinite;">LIVE URGENT</span>
+                <span class="tag-crash">[${data.type.toUpperCase()}]</span> 
+                <strong style="color: #fca5a5;">${data.text}</strong>
+                <br>
+                <a href="${data.maps_link}" target="_blank" style="display: inline-block; margin-top: 8px; background: #2563eb; color: white; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-size: 0.85rem; font-weight: bold;">
+                    📍 Open Live GPS in Google Maps
+                </a>
+            `;
+            alertList.prepend(li);
+            
+            // Update the Crash Counter stat!
+            const crashStatEl = document.getElementById("statCrashes");
+            if (crashStatEl) {
+                crashStatEl.textContent = parseInt(crashStatEl.textContent || 0) + 1;
+            }
+        }
+        
+        // 3. HUMAN IN THE LOOP: Push evidence to Violation Logs
+        if (typeof globalSessionLogs !== 'undefined') {
+            globalSessionLogs.unshift(data); // Add to memory
+            
+            const logsTableBody = document.getElementById("logsTableBody");
+            if (logsTableBody) {
+                // Remove the empty state message if it exists
+                if (logsTableBody.innerHTML.includes("No violations recorded")) {
+                    logsTableBody.innerHTML = "";
+                }
+                
+                // Inject the row with the evidence image and WhatsApp button
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td style="font-weight:600; color:#ef4444;">${data.time}</td>
+                    <td><span class="tag-crash">[CRASH]</span></td>
+                    <td>${data.text} 
+                        <br>
+                        <a href="${data.maps_link}" target="_blank" style="font-size: 0.85rem; color: #3b82f6;">📍 View Map</a>
+                        <br>
+                        <button onclick="sendWhatsAppSOS('${data.time}', '${data.text}', '${data.image}')" 
+                            style="background: #25D366; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-top: 8px; font-weight: bold; font-size: 0.85rem;">
+                            💬 Verify & Dispatch Ambulance
+                        </button>
+                    </td>
+                    <td>
+                        <a href="${data.image}" target="_blank">
+                            <img src="${data.image}" class="evidence-thumb" style="width: 100px; border-radius: 4px; border: 2px solid #ef4444;" title="Click to verify">
+                        </a>
+                    </td>
+                `;
+                logsTableBody.prepend(tr); // Put it at the top of the logs
+            }
+        }
+    });
+
+}); // <--- THIS IS THE END OF YOUR DOMContentLoaded BLOCK! Do not delete this!
+
+// --- Global Function to Send SOS via WhatsApp ---
+async function sendWhatsAppSOS(time, text, image_url, lat, lon) {
+    // Confirm before dispatching (human-in-the-loop)
+    const confirmed = confirm(
+        "⚠️ CONFIRM DISPATCH\n\n" +
+        "You are about to send an emergency WhatsApp alert to the ambulance driver.\n\n" +
+        "Incident: " + text + "\n" +
+        "Time: " + time + "\n\n" +
+        "Are you sure this is a real accident?"
+    );
+    if (!confirmed) return;
+
+    // Show loading state on button
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = "⏳ Sending...";
+    btn.disabled = true;
+
+    // Extract lat/lon from text if not passed directly
+    // (live crash alerts embed coords in the description)
+    let finalLat = lat || null;
+    let finalLon = lon || null;
+    if (!finalLat) {
+        const coordMatch = text.match(/([-\d.]+),\s*([-\d.]+)/);
+        if (coordMatch) {
+            finalLat = coordMatch[1];
+            finalLon = coordMatch[2];
+        }
+    }
+
     try {
         const response = await fetch("http://127.0.0.1:5000/send_whatsapp", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ time: time, text: text, image_url: image_url })
+            body: JSON.stringify({
+                time:      time,
+                text:      text,
+                image_url: image_url,
+                lat:       finalLat,
+                lon:       finalLon
+            })
         });
-        
+
         const data = await response.json();
         if (response.ok) {
-            alert("✅ SUCCESS: WhatsApp Alert sent to Ambulance Driver!");
+            btn.innerHTML = "✅ Sent!";
+            btn.style.background = "#16a34a";
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.background = "#25D366";
+                btn.disabled = false;
+            }, 4000);
+            console.log("WhatsApp SOS sent, SID:", data.sid);
         } else {
-            alert("❌ ERROR: " + data.error);
+            btn.innerHTML = "❌ Failed";
+            btn.style.background = "#dc2626";
+            btn.disabled = false;
+            alert("❌ WhatsApp Error: " + (data.error || "Unknown error"));
         }
     } catch (error) {
         console.error("SOS Error:", error);
-        alert("❌ Failed to connect to server.");
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+        alert("❌ Cannot connect to server. Is it running?");
     }
 }
-
