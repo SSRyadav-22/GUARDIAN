@@ -5,6 +5,7 @@ from ultralytics import YOLO
 
 # ✅ FIX: Use absolute path anchored to this file's location
 # This ensures paths work regardless of where Flask is launched from
+# Go up two levels: behavior_analysis/ → Traffic_Violation_System/
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class BehaviorDetector:

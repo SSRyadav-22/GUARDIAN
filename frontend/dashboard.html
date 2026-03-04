@@ -8,18 +8,121 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
     <style>
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+        @keyframes flashRed { 0%,100%{border-color:transparent} 50%{border-color:#ef4444} }
+
+        /* ── 2×2 CAMERA GRID ── */
+        .cam-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 10px;
+            height: 100%;
+        }
+        .cam-cell {
+            background: #000;
+            border-radius: 8px;
+            border: 2px solid #334155;
+            position: relative;
+            overflow: hidden;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cam-cell img {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .cam-label {
+            position: absolute;
+            top: 8px; left: 8px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 4px;
+            letter-spacing: 1px;
+        }
+        .cam-status {
+            position: absolute;
+            bottom: 8px; left: 8px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(0,0,0,0.7);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+        }
+        .dot-live  { width:8px;height:8px;border-radius:50%;background:#10b981;animation:pulse 1s infinite; }
+        .dot-wait  { width:8px;height:8px;border-radius:50%;background:#f59e0b; }
+        .cam-placeholder {
+            color: #475569;
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 1rem;
+        }
+        .cam-cell.crash-flash {
+            animation: flashRed 0.4s ease 3;
+            border-color: #ef4444 !important;
+        }
+        .crash-badge {
+            position: absolute;
+            top: 8px; right: 8px;
+            background: #ef4444;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            animation: pulse 0.8s infinite;
+        }
+
+        /* Override feed-grid for multicam view */
+        .feed-grid-multicam {
+            display: grid;
+            grid-template-columns: 3fr 1fr;
+            gap: 1.5rem;
+        }
+        .multicam-box {
+            background: var(--card-dark);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            height: 500px;
+        }
+        .multicam-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .live-pill {
+            background: #ef4444;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+            animation: pulse 1s infinite;
+        }
+
+        /* Upload panel (shown for non-live modes) */
+        .upload-panel {
+            background: var(--card-dark);
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
         }
     </style>
 </head>
 <body class="dashboard-body">
-    
+
     <nav class="sidebar">
-        <div class="brand">
-            <h2>GUARDIAN</h2>
-        </div>
+        <div class="brand"><h2>GUARDIAN</h2></div>
         <ul class="nav-links">
             <li class="active"><a href="#">Live City Feed</a></li>
             <li><a href="#">School Transport</a></li>
@@ -34,87 +137,127 @@
     <main class="main-content">
         <header>
             <h2>City Traffic Overview</h2>
-            <div class="user-profile">Status: <strong>Active Monitoring</strong></div>
+            <div class="user-profile">Status: <strong id="monitorStatus">Active Monitoring</strong></div>
         </header>
 
         <section class="stats-grid">
-            <div class="stat-card">
-                <h3>Total Vehicles</h3>
-                <h2 id="statVehicles">0</h2> 
+            <div class="stat-card"><h3>Total Vehicles</h3><h2 id="statVehicles">0</h2></div>
+            <div class="stat-card"><h3>Crashes Detected</h3><h2 id="statCrashes">0</h2></div>
+            <div class="stat-card"><h3>Helmet Violations</h3><h2 id="statHelmets">0</h2></div>
+            <div class="stat-card"><h3>Behavior Alerts</h3><h2 id="statBehavior">0</h2></div>
+        </section>
+
+        <!-- MODE SELECTOR -->
+        <section style="margin-bottom: 1.5rem;">
+            <select id="cameraType"
+                style="padding:0.6rem 1rem; border-radius:6px; background:var(--bg-dark);
+                       color:white; border:1px solid var(--border); font-size:0.9rem; width:100%;">
+                <option value="exterior_live">🔴 Exterior Camera — Live Crash Detection (4 Buses)</option>
+                <option value="exterior_recorded">🎥 Exterior Camera — Recorded Helmet Detection</option>
+                <option value="interior">🚌 Interior Camera — Bus/Classroom Behavior</option>
+                <option value="interior_driver">🧑‍✈️ Interior Camera — Driver Cabin</option>
+            </select>
+        </section>
+
+        <!-- LIVE MULTICAM VIEW (shown for exterior_live) -->
+        <section id="liveCamSection" class="feed-grid-multicam">
+            <div class="multicam-box">
+                <div class="multicam-header">
+                    <h3 style="margin:0;">Live Bus Feeds</h3>
+                    <span class="live-pill">● LIVE</span>
+                </div>
+                <div class="cam-grid">
+                    <!-- BUS 1 -->
+                    <div class="cam-cell" id="cell_bus_1">
+                        <div class="cam-label">BUS 1</div>
+                        <div class="cam-placeholder">
+                            <div style="font-size:2rem;margin-bottom:0.5rem;">🚌</div>
+                            Awaiting stream...<br>
+                            <small style="color:#64748b;">Open /live_bus?id=bus_1 on phone</small>
+                        </div>
+                        <div class="cam-status"><span class="dot-wait"></span>Offline</div>
+                    </div>
+                    <!-- BUS 2 -->
+                    <div class="cam-cell" id="cell_bus_2">
+                        <div class="cam-label">BUS 2</div>
+                        <div class="cam-placeholder">
+                            <div style="font-size:2rem;margin-bottom:0.5rem;">🚌</div>
+                            Awaiting stream...<br>
+                            <small style="color:#64748b;">Open /live_bus?id=bus_2 on phone</small>
+                        </div>
+                        <div class="cam-status"><span class="dot-wait"></span>Offline</div>
+                    </div>
+                    <!-- BUS 3 -->
+                    <div class="cam-cell" id="cell_bus_3">
+                        <div class="cam-label">BUS 3</div>
+                        <div class="cam-placeholder">
+                            <div style="font-size:2rem;margin-bottom:0.5rem;">🚌</div>
+                            Awaiting stream...<br>
+                            <small style="color:#64748b;">Open /live_bus?id=bus_3 on phone</small>
+                        </div>
+                        <div class="cam-status"><span class="dot-wait"></span>Offline</div>
+                    </div>
+                    <!-- BUS 4 -->
+                    <div class="cam-cell" id="cell_bus_4">
+                        <div class="cam-label">BUS 4</div>
+                        <div class="cam-placeholder">
+                            <div style="font-size:2rem;margin-bottom:0.5rem;">🚌</div>
+                            Awaiting stream...<br>
+                            <small style="color:#64748b;">Open /live_bus?id=bus_4 on phone</small>
+                        </div>
+                        <div class="cam-status"><span class="dot-wait"></span>Offline</div>
+                    </div>
+                </div>
             </div>
-            <div class="stat-card">
-                <h3>Crashes Detected</h3>
-                <h2 id="statCrashes">0</h2> 
-            </div>
-            <div class="stat-card">
-                <h3>Helmet Violations</h3>
-                <h2 id="statHelmets">0</h2> 
-            </div>
-            <div class="stat-card">
-                <h3>Behavior Alerts</h3>
-                <h2 id="statBehavior">0</h2> 
+
+            <!-- ALERTS PANEL -->
+            <div class="alerts-section">
+                <h3>Real-Time Alerts</h3>
+                <ul class="alert-list" id="alertList"></ul>
             </div>
         </section>
 
-        <section class="feed-grid">
+        <!-- UPLOAD VIEW (shown for recorded modes) -->
+        <section id="uploadSection" style="display:none;" class="feed-grid">
             <div class="video-section">
-                <div class="video-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                    <h3>Live AI Camera Feed</h3>
-                    
+                <div class="video-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                    <h3>AI Processed Video</h3>
                     <div class="upload-controls">
-                        <input type="file" id="videoUpload" accept="video/mp4,video/avi" style="display: none;">
-                        <select id="cameraType" style="margin-bottom: 1rem; padding: 0.5rem; border-radius: 6px; background: var(--bg-dark); color: white; border: 1px solid var(--border); width: 100%;">
-                            <option value="exterior_live">🔴 Exterior Camera (Live Crash Detection)</option>
-                            <option value="exterior_recorded">🎥 Exterior Camera (Recorded Helmet Detection)</option>
-                            <option value="interior">🚌 Interior Camera (Bus/Classroom Behavior)</option>
-                            <option value="interior_driver">🧑‍✈️ Interior Camera (Driver Cabin)</option>
-                        </select>
-                        <!-- Upload button: hidden when Live Crash Detection is selected -->
-                        <button id="uploadBtn" class="btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem; display: none;">
-                            Upload Recorded Video
+                        <input type="file" id="videoUpload" accept="video/mp4,video/avi" style="display:none;">
+                        <button id="uploadBtn" class="btn-primary" style="padding:0.5rem 1rem;font-size:0.85rem;">
+                            Upload Video
                         </button>
-                        <!-- Live feed indicator: shown when Live Crash Detection is selected -->
-                        <div id="liveIndicator" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0;">
-                            <span style="width:10px; height:10px; background:#ef4444; border-radius:50%; display:inline-block; animation: pulse 1s infinite;"></span>
-                            <span style="color:#ef4444; font-weight:600; font-size:0.9rem;">LIVE — Awaiting phone stream via ngrok</span>
-                        </div>
                     </div>
                 </div>
-
                 <div class="video-placeholder" id="videoContainer">
-                    <p id="videoStatus">Awaiting Video Upload...</p>
-                    <video id="aiVideo" controls autoplay style="display: none; width: 100%; height: auto; max-height: 700px; object-fit: contain; background-color: #000;"></video>
-                    <img id="admin-live-screen" src="" style="display: none; width: 100%; border-radius: 8px; border: 2px solid #10b981;" alt="Live Bus Feed">
+                    <p id="videoStatus">Select a video to upload...</p>
+                    <video id="aiVideo" controls autoplay
+                           style="display:none;width:100%;height:auto;max-height:500px;background:#000;"></video>
                 </div>
             </div>
-
             <div class="alerts-section">
-                <h3>Real-Time Alerts</h3>
-                <ul class="alert-list" id="alertList">
-                    </ul>
+                <h3>Violation Alerts</h3>
+                <ul class="alert-list" id="alertListUpload"></ul>
             </div>
         </section>
     </main>
+
+    <!-- LOGS MODAL -->
     <div id="logsModal" class="modal">
         <div class="modal-content">
             <span class="close-btn" id="closeLogsBtn">&times;</span>
-            <h2 style="color: var(--primary); margin-bottom: 1rem;">Detailed Violation Log</h2>
-            <div style="overflow-x: auto;">
+            <h2 style="color:var(--primary);margin-bottom:1rem;">Detailed Violation Log</h2>
+            <div style="overflow-x:auto;">
                 <table class="logs-table">
-                    <thead>
-                        <tr>
-                            <th>Time</th>
-                            <th>Violation Type</th>
-                            <th>Description</th>
-                            <th>Evidence (Click to Enlarge)</th>
-                        </tr>
-                    </thead>
-                    <tbody id="logsTableBody">
-                        </tbody>
+                    <thead><tr>
+                        <th>Time</th><th>Type</th><th>Description</th><th>Evidence</th>
+                    </tr></thead>
+                    <tbody id="logsTableBody"></tbody>
                 </table>
             </div>
         </div>
     </div>
+
     <script src="script.js"></script>
 </body>
 </html>

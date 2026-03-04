@@ -1,475 +1,377 @@
 document.addEventListener("DOMContentLoaded", () => {
-    let globalSessionLogs = []; // Stores logs so the sidebar can access them
-    
-    // --- 1. REAL DATABASE LOGIN LOGIC ---
+
+    let globalSessionLogs = [];
+
+    // ── LOGIN ─────────────────────────────────────────────────────────────────
     const loginForm = document.getElementById("loginForm");
-    
     if (loginForm) {
         loginForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             const username = document.getElementById("username").value;
             const password = document.getElementById("password").value;
             const errorMsg = document.getElementById("errorMessage");
-
             try {
-                // Send credentials to Flask
-                const response = await fetch("http://127.0.0.1:5000/login", {
+                const res  = await fetch("http://127.0.0.1:5000/login", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ username, password })
                 });
-
-                const data = await response.json();
-
-                if (response.ok) {
-                    // Save the role to browser memory!
+                const data = await res.json();
+                if (res.ok) {
                     localStorage.setItem("userRole", data.role);
                     window.location.href = "dashboard.html";
                 } else {
-                    errorMsg.textContent = data.error || "Invalid Admin ID or Password.";
+                    errorMsg.textContent = data.error || "Invalid credentials.";
                 }
-            } catch (error) {
-                console.error("Login Error:", error);
-                errorMsg.textContent = "Cannot connect to server.";
-            }
+            } catch { errorMsg.textContent = "Cannot connect to server."; }
         });
     }
 
-    // --- 2. ROLE-BASED DASHBOARD ENFORCEMENT ---
+    // ── ROLE GUARD ────────────────────────────────────────────────────────────
     const isDashboard = document.querySelector(".dashboard-body");
     if (isDashboard) {
-        const userRole = localStorage.getItem("userRole");
-
-        // Redirect to login if they bypassed the login screen
-        if (!userRole) {
+        if (!localStorage.getItem("userRole")) {
             window.location.href = "index.html";
             return;
         }
-
-        // --- APPLY RESTRICTIONS BASED ON ROLE ---
-        if (userRole === "parent") {
-            // Hide City Feed and Corporate links
-            const navLinks = document.querySelectorAll('.nav-links li');
-            if (navLinks.length >= 3) {
-                navLinks[0].style.display = 'none'; // Live City Feed
-                navLinks[2].style.display = 'none'; // Corporate Fleets
-            }
-            
-            // Hide the upload section completely
-            const videoSection = document.querySelector('.video-section');
-            if (videoSection) {
-                videoSection.innerHTML = `
-                    <div style="text-align:center; padding: 3rem; color: var(--text-muted);">
-                        <h3>School Transport Monitoring</h3>
-                        <p style="margin-top:1rem;">Your child's transport route is currently safe and secure.</p>
-                        <p>No active alerts for Bus #42.</p>
-                    </div>`;
-            }
-        } 
-        else if (userRole === "corporate") {
-            // Hide City Feed and School links
-            const navLinks = document.querySelectorAll('.nav-links li');
-            if (navLinks.length >= 3) {
-                navLinks[0].style.display = 'none'; 
-                navLinks[1].style.display = 'none'; 
-            }
-        }
-        // If role === "admin", do nothing. They see everything!
     }
 
-    // --- 3. LOGOUT LOGIC ---
+    // ── LOGOUT ────────────────────────────────────────────────────────────────
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) {
         logoutBtn.addEventListener("click", () => {
-            localStorage.removeItem("userRole"); // Clear the role memory
+            localStorage.removeItem("userRole");
             window.location.href = "index.html";
         });
     }
 
-    // --- 4. POPULATE MOCK ALERTS (Updated for Behavior tag) ---
-    const alertList = document.getElementById("alertList");
-    if (alertList && isDashboard) {
-        const mockAlerts = [
-            { time: "Just now", type: "crash", text: "Accident Detected! IDs: 4, 7" },
-            { time: "2 mins ago", type: "helmet", text: "Helmet Violation. Plate: KA01AB1234" },
-            { time: "15 mins ago", type: "behavior", text: "Driver Distraction (Using Phone)! ID: 12" },
-            { time: "1 hour ago", type: "crash", text: "Accident Detected! Sent alert to nearest hospital." }
-        ];
+    // ── MODE SWITCHER ─────────────────────────────────────────────────────────
+    const cameraTypeEl   = document.getElementById("cameraType");
+    const liveCamSection = document.getElementById("liveCamSection");
+    const uploadSection  = document.getElementById("uploadSection");
 
-        alertList.innerHTML = ""; // Clear list
-        mockAlerts.forEach(alert => {
-            const li = document.createElement("li");
-            // Choose the right color class
-            const tagClass = alert.type === "crash" ? "tag-crash" : (alert.type === "behavior" ? "tag-behavior" : "tag-helmet");
-            
-            li.innerHTML = `
-                <span class="alert-time">${alert.time}</span>
-                <span class="${tagClass}">[${alert.type.toUpperCase()}]</span> ${alert.text}
-            `;
-            alertList.appendChild(li);
-        });
-    }
-
-    // --- 5. VIDEO UPLOAD & STREAM LOGIC ---
-    const uploadBtn = document.getElementById("uploadBtn");
-    const videoUpload = document.getElementById("videoUpload");
-    const videoStatus = document.getElementById("videoStatus");
-    const aiVideo = document.getElementById("aiVideo");
-
-    const cameraTypeDropdown = document.getElementById("cameraType");
-    const liveIndicator      = document.getElementById("liveIndicator");
-
-    // Show/hide upload button vs live indicator based on dropdown selection
-    function updateModeUI() {
-        if (!cameraTypeDropdown) return;
-        const mode = cameraTypeDropdown.value;
+    function applyMode(mode) {
         if (mode === "exterior_live") {
-            // Live mode — hide upload, show live indicator, show live feed area
-            if (uploadBtn)      uploadBtn.style.display      = "none";
-            if (liveIndicator)  liveIndicator.style.display  = "flex";
+            if (liveCamSection) liveCamSection.style.display = "grid";
+            if (uploadSection)  uploadSection.style.display  = "none";
         } else {
-            // Recorded mode — show upload, hide live indicator
-            if (uploadBtn)      uploadBtn.style.display      = "block";
-            if (liveIndicator)  liveIndicator.style.display  = "none";
+            if (liveCamSection) liveCamSection.style.display = "none";
+            if (uploadSection)  uploadSection.style.display  = "grid";
         }
     }
 
-    if (cameraTypeDropdown) {
-        cameraTypeDropdown.addEventListener("change", updateModeUI);
-        updateModeUI(); // Run once on page load
+    if (cameraTypeEl) {
+        cameraTypeEl.addEventListener("change", () => applyMode(cameraTypeEl.value));
+        applyMode(cameraTypeEl.value);
     }
 
+    // ── SOCKET CONNECTION ─────────────────────────────────────────────────────
+    const socket = io("http://127.0.0.1:5000");
+
+    // Track which bus cells are live
+    const busLive = { bus_1: false, bus_2: false, bus_3: false, bus_4: false };
+
+    // ── MULTICAM FRAME RECEIVER ───────────────────────────────────────────────
+    socket.on('bus_frame', (data) => {
+        const { bus_id, image } = data;
+        const cell = document.getElementById(`cell_${bus_id}`);
+        if (!cell) return;
+
+        // First frame from this bus — swap placeholder for <img>
+        if (!busLive[bus_id]) {
+            busLive[bus_id] = true;
+            cell.innerHTML = `
+                <div class="cam-label">${bus_id.replace('_',' ').toUpperCase()}</div>
+                <img id="img_${bus_id}" src="" alt="${bus_id}">
+                <div class="cam-status">
+                    <span class="dot-live"></span>LIVE
+                </div>`;
+        }
+
+        const img = document.getElementById(`img_${bus_id}`);
+        if (img) img.src = image;
+    });
+
+    // ── LIVE CRASH ALERT ─────────────────────────────────────────────────────
+    socket.on('live_crash_alert', (data) => {
+        console.log("🚨 CRASH:", data);
+
+        const bus_id = data.bus_id || 'bus_1';
+
+        // Flash the camera cell red
+        const cell = document.getElementById(`cell_${bus_id}`);
+        if (cell) {
+            cell.classList.add('crash-flash');
+            // Add a CRASH badge
+            const existing = cell.querySelector('.crash-badge');
+            if (!existing) {
+                const badge = document.createElement('div');
+                badge.className = 'crash-badge';
+                badge.textContent = '💥 CRASH';
+                cell.appendChild(badge);
+            }
+            setTimeout(() => cell.classList.remove('crash-flash'), 1500);
+        }
+
+        // Flash page background
+        document.body.style.transition = "background-color 0.2s";
+        document.body.style.backgroundColor = "#7f1d1d";
+        setTimeout(() => document.body.style.backgroundColor = "", 600);
+
+        // Update crash counter
+        const crashEl = document.getElementById("statCrashes");
+        if (crashEl) crashEl.textContent = parseInt(crashEl.textContent || 0) + 1;
+
+        // Add to alert list
+        const alertList = document.getElementById("alertList");
+        if (alertList) {
+            const li = document.createElement("li");
+            li.style.cssText = "background:rgba(239,68,68,0.15);border-left:4px solid #ef4444;padding:10px;margin-bottom:8px;border-radius:4px;";
+            li.innerHTML = `
+                <span class="alert-time" style="color:#ef4444;font-weight:bold;">LIVE — ${bus_id.replace('_',' ').toUpperCase()}</span>
+                <span class="tag-crash">[CRASH]</span>
+                <strong style="color:#fca5a5;">${data.text}</strong><br>
+                <a href="${data.maps_link}" target="_blank"
+                   style="display:inline-block;margin-top:6px;background:#2563eb;color:white;
+                          padding:3px 8px;border-radius:4px;text-decoration:none;font-size:0.8rem;font-weight:bold;">
+                   📍 GPS Map
+                </a>
+                <button onclick="sendWhatsAppSOS('${data.time}','${data.text}','${data.image}','${data.lat}','${data.lon}')"
+                    style="background:#25D366;color:white;border:none;padding:4px 10px;border-radius:4px;
+                           cursor:pointer;margin-left:6px;font-size:0.8rem;font-weight:bold;">
+                    💬 Dispatch
+                </button>`;
+            alertList.prepend(li);
+        }
+
+        // Add to logs table
+        globalSessionLogs.unshift(data);
+        const tbody = document.getElementById("logsTableBody");
+        if (tbody) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td style="color:#ef4444;font-weight:600;">LIVE</td>
+                <td><span class="tag-crash">[CRASH]</span></td>
+                <td>${data.text}
+                    <br><a href="${data.maps_link}" target="_blank" style="font-size:0.8rem;color:#3b82f6;">📍 Map</a>
+                    <br><button onclick="sendWhatsAppSOS('${data.time}','${data.text}','${data.image}','${data.lat}','${data.lon}')"
+                        style="background:#25D366;color:white;border:none;padding:5px 10px;border-radius:4px;
+                               cursor:pointer;margin-top:6px;font-weight:bold;">
+                        💬 Verify & Dispatch Ambulance
+                    </button>
+                </td>
+                <td><a href="${data.image}" target="_blank">
+                    <img src="${data.image}" class="evidence-thumb" style="border:2px solid #ef4444;">
+                </a></td>`;
+            tbody.prepend(tr);
+        }
+    });
+
+    // ── VIDEO UPLOAD (recorded modes) ─────────────────────────────────────────
+    const uploadBtn   = document.getElementById("uploadBtn");
+    const videoUpload = document.getElementById("videoUpload");
+    const videoStatus = document.getElementById("videoStatus");
+    const aiVideo     = document.getElementById("aiVideo");
+
     if (uploadBtn && videoUpload) {
-        uploadBtn.addEventListener("click", () => {
-            videoUpload.click();
-        });
+        uploadBtn.addEventListener("click", () => videoUpload.click());
 
         videoUpload.addEventListener("change", async (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
-            videoStatus.textContent = "Uploading and Initializing AI... (Check Python Terminal!)";
+            videoStatus.textContent = "⏳ Processing video — check Python terminal...";
             videoStatus.style.display = "block";
-            
-            if (aiVideo) {
-                aiVideo.style.display = "none";
-            }
+            if (aiVideo) aiVideo.style.display = "none";
 
             const formData = new FormData();
             formData.append("video", file);
+            formData.append("camera_type", cameraTypeEl ? cameraTypeEl.value : "exterior_recorded");
 
-            // Append selected camera mode to form
-            if (cameraTypeDropdown) {
-                formData.append("camera_type", cameraTypeDropdown.value);
-            }
-            
             try {
-                const response = await fetch("http://127.0.0.1:5000/upload_video", {
-                    method: "POST",
-                    body: formData
+                const res  = await fetch("http://127.0.0.1:5000/upload_video", {
+                    method: "POST", body: formData
                 });
+                const data = await res.json();
 
-                if (response.ok) {
-                    const data = await response.json(); 
-                    
-                    // SAVE LOGS GLOBALLY FOR THE MODAL
-                    globalSessionLogs = data.logs; 
-                    
-                    // --- NEW: Check if there is a video to show ---
-                    if (data.video_url) {
-                        videoStatus.style.display = "none";
-                        if (aiVideo) {
-                            // ✅ FIX: Set attributes for proper browser streaming
-                            aiVideo.style.display = "block";
-                            aiVideo.preload = "auto";
-                            aiVideo.setAttribute("playsinline", "");
-                            // Cache-bust so browser doesn't serve stale file
-                            aiVideo.src = data.video_url + "?t=" + new Date().getTime();
-                            aiVideo.load();
-                            aiVideo.play().catch(() => {}); // autoplay
-                        }
-                    } else {
-                        // Hide player and show storage optimized message
-                        if (aiVideo) aiVideo.style.display = "none";
-                        videoStatus.textContent = "✅ Processing Complete. (Video stream disabled to optimize storage for Driver Cabin). Check violation logs below.";
-                        videoStatus.style.color = "#10b981"; // Make text green
-                        videoStatus.style.display = "block";
-                    }
+                if (res.ok) {
+                    // Merge upload logs with existing live crash logs
+                    // (don't wipe live alerts when uploading a recorded video)
+                    const uploadLogs = data.logs || [];
+                    globalSessionLogs = [...uploadLogs, ...globalSessionLogs];
 
-                    // --- NEW: UPDATE THE DASHBOARD STAT NUMBERS ---
+                    // Update stats
                     if (data.stats) {
-                        const vehEl = document.getElementById("statVehicles");
-                        if (vehEl) vehEl.textContent = data.stats.vehicles;
-                        
-                        const crashEl = document.getElementById("statCrashes");
-                        if (crashEl) crashEl.textContent = data.stats.crashes;
-                        
-                        const helmetEl = document.getElementById("statHelmets");
-                        if (helmetEl) helmetEl.textContent = data.stats.helmets;
-
-                        const behaviorEl = document.getElementById("statBehavior");
-                        if (behaviorEl) behaviorEl.textContent = data.stats.behaviors;
+                        const s = data.stats;
+                        ["Vehicles","Crashes","Helmets","Behavior"].forEach((k,i) => {
+                            const el = document.getElementById("stat"+k);
+                            if (el) el.textContent = Object.values(s)[i] || 0;
+                        });
                     }
 
-                    // (video already set above)
+                    // Show video
+                    if (data.video_url && aiVideo) {
+                        videoStatus.style.display = "none";
+                        aiVideo.style.display   = "block";
+                        aiVideo.preload         = "auto";
+                        aiVideo.src = data.video_url + "?t=" + Date.now();
+                        aiVideo.load();
+                        aiVideo.play().catch(() => {});
+                    } else {
+                        videoStatus.textContent = "✅ Done. No video preview available.";
+                        videoStatus.style.color = "#10b981";
+                    }
 
-                    // --- POPULATE REAL LOGS ON DASHBOARD SIDEBAR ---
-                    const alertList = document.getElementById("alertList");
-                    if (alertList && data.logs) {
-                        alertList.innerHTML = ""; 
-                        
-                        if (data.logs.length === 0) {
-                            alertList.innerHTML = "<li style='padding: 1rem;'>No violations detected.</li>";
-                        } else {
-                            data.logs.forEach(log => {
-                                const li = document.createElement("li");
-                                
-                                li.style.cursor = "pointer";
-                                li.style.transition = "background 0.3s";
-                                li.onmouseover = () => li.style.backgroundColor = "rgba(59, 130, 246, 0.1)"; 
-                                li.onmouseout = () => li.style.backgroundColor = "transparent";
-                                li.onclick = () => window.open(log.image, '_blank');
-
-                                // Handle behavior color tag
-                                const tagClass = log.type === "crash" ? "tag-crash" : (log.type === "behavior" ? "tag-behavior" : "tag-helmet");
-                                
-                                li.innerHTML = `
-                                    <span class="alert-time">${log.time}</span>
-                                    <span class="${tagClass}">[${log.type.toUpperCase()}]</span> 
-                                    ${log.text}
-                                    <br><small style="color: #3b82f6; font-weight: 600; margin-top: 5px; display: inline-block;">📸 Click to view evidence</small>
-                                `;
-                                alertList.appendChild(li);
-                            });
-                        }
+                    // Populate upload alert list
+                    const ul = document.getElementById("alertListUpload");
+                    if (ul && data.logs) {
+                        ul.innerHTML = data.logs.length === 0
+                            ? "<li style='padding:1rem;'>No violations detected.</li>"
+                            : "";
+                        data.logs.forEach(log => {
+                            const li = document.createElement("li");
+                            li.style.cursor = "pointer";
+                            li.onclick = () => window.open(log.image, '_blank');
+                            const cls = log.type === "crash" ? "tag-crash"
+                                      : log.type === "behavior" ? "tag-behavior"
+                                      : "tag-helmet";
+                            let btn = log.type === "crash"
+                                ? `<br><button onclick="event.stopPropagation();sendWhatsAppSOS('${log.time}','${log.text}','${log.image}',null,null)"
+                                      style="background:#25D366;color:white;border:none;padding:5px 10px;border-radius:4px;cursor:pointer;margin-top:6px;font-weight:bold;">
+                                      💬 Alert Ambulance</button>` : "";
+                            li.innerHTML = `
+                                <span class="alert-time">${log.time}</span>
+                                <span class="${cls}">[${log.type.toUpperCase()}]</span>
+                                ${log.text}
+                                <br><small style="color:#3b82f6;font-weight:600;">📸 Click to view</small>${btn}`;
+                            ul.appendChild(li);
+                        });
                     }
                 }
-            } catch (error) {
-                console.error("Error:", error);
-                videoStatus.textContent = "❌ Backend server is not running.";
+            } catch (err) {
+                videoStatus.textContent = "❌ Server not running.";
             }
         });
     }
 
-    // --- 6. SIDEBAR VIOLATION LOGS MODAL LOGIC ---
-    const viewLogsBtn = document.getElementById("viewLogsBtn");
-    const logsModal = document.getElementById("logsModal");
+    // ── LOGS MODAL ────────────────────────────────────────────────────────────
+    const viewLogsBtn  = document.getElementById("viewLogsBtn");
+    const logsModal    = document.getElementById("logsModal");
     const closeLogsBtn = document.getElementById("closeLogsBtn");
-    const logsTableBody = document.getElementById("logsTableBody");
+    const logsTableBody= document.getElementById("logsTableBody");
+
+    // Rebuild the full logs table from globalSessionLogs every time modal opens
+    // This ensures helmet/behavior/driver violations from uploads AND
+    // live crash alerts all appear together in one unified table
+    function rebuildLogsTable() {
+        if (!logsTableBody) return;
+        logsTableBody.innerHTML = "";
+
+        if (globalSessionLogs.length === 0) {
+            logsTableBody.innerHTML =
+                "<tr><td colspan='4' style='text-align:center;color:#64748b;padding:2rem;'>No violations recorded this session.</td></tr>";
+            return;
+        }
+
+        globalSessionLogs.forEach(log => {
+            const tr  = document.createElement("tr");
+            const cls = log.type === "crash"    ? "tag-crash"
+                      : log.type === "behavior" ? "tag-behavior"
+                      : log.type === "driver"   ? "tag-behavior"
+                      : "tag-helmet";
+
+            const typeLabel = (log.type || "unknown").toUpperCase();
+
+            // WhatsApp dispatch button only for crashes
+            const actionHtml = log.type === "crash" ? `
+                <br>
+                <button onclick="sendWhatsAppSOS('${log.time}','${(log.text||'').replace(/'/g,"\'")}','${log.image||''}','${log.lat||''}','${log.lon||''}')"
+                    style="background:#25D366;color:white;border:none;padding:5px 12px;
+                           border-radius:4px;cursor:pointer;margin-top:6px;font-weight:bold;font-size:0.82rem;">
+                    💬 Verify & Dispatch Ambulance
+                </button>` : "";
+
+            // Maps link for crashes with GPS
+            const mapsHtml = log.maps_link && log.maps_link !== "Location unavailable" ? `
+                <br><a href="${log.maps_link}" target="_blank"
+                    style="font-size:0.8rem;color:#3b82f6;text-decoration:none;">
+                    📍 View on Map
+                </a>` : "";
+
+            // Evidence image
+            const imgHtml = log.image ? `
+                <a href="${log.image}" target="_blank">
+                    <img src="${log.image}"
+                         style="width:90px;border-radius:4px;border:1px solid #334155;
+                                cursor:pointer;display:block;"
+                         title="Click to view full evidence">
+                </a>` : `<span style="color:#475569;font-size:0.8rem;">No image</span>`;
+
+            tr.innerHTML = `
+                <td style="font-weight:600;white-space:nowrap;">${log.time || '—'}</td>
+                <td><span class="${cls}">[${typeLabel}]</span></td>
+                <td>${log.text || '—'}${mapsHtml}${actionHtml}</td>
+                <td>${imgHtml}</td>`;
+
+            logsTableBody.appendChild(tr);
+        });
+    }
 
     if (viewLogsBtn && logsModal) {
         viewLogsBtn.addEventListener("click", (e) => {
             e.preventDefault();
+            rebuildLogsTable();   // always rebuild fresh from globalSessionLogs
             logsModal.style.display = "block";
-            
-            logsTableBody.innerHTML = ""; 
-            
-            if (globalSessionLogs.length === 0) {
-                logsTableBody.innerHTML = "<tr><td colspan='4' style='text-align:center;'>No violations recorded in this session.</td></tr>";
-            } else {
-                globalSessionLogs.forEach(log => {
-                    const tr = document.createElement("tr");
-                    // Handle behavior color tag in the table
-                    const tagClass = log.type === "crash" ? "tag-crash" : (log.type === "behavior" ? "tag-behavior" : "tag-helmet");
-                    
-                    // --- NEW: Add WhatsApp Button only for Crashes ---
-                    let actionHtml = "";
-                    if (log.type === "crash") {
-                        actionHtml = `
-                            <br>
-                            <button onclick="sendWhatsAppSOS('${log.time}', '${log.text}', '${log.image}')" 
-                                style="background: #25D366; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-top: 8px; font-weight: bold; font-size: 0.85rem;">
-                                💬 Alert Ambulance
-                            </button>
-                        `;
-                    }
-                    
-                    tr.innerHTML = `
-                        <td style="font-weight:600;">${log.time}</td>
-                        <td><span class="${tagClass}">[${log.type.toUpperCase()}]</span></td>
-                        <td>${log.text} ${actionHtml}</td>
-                        <td>
-                            <a href="${log.image}" target="_blank">
-                                <img src="${log.image}" class="evidence-thumb" title="Click to open full evidence">
-                            </a>
-                        </td>
-                    `;
-                    logsTableBody.appendChild(tr);
-                });
-            }
         });
-
-        closeLogsBtn.addEventListener("click", () => {
-            logsModal.style.display = "none";
-        });
-
+        closeLogsBtn.addEventListener("click", () => logsModal.style.display = "none");
         window.addEventListener("click", (e) => {
-            if (e.target === logsModal) {
-                logsModal.style.display = "none";
-            }
+            if (e.target === logsModal) logsModal.style.display = "none";
         });
     }
 
-    // ========================================================
-    // --- 7. LIVE SOCKET STREAM LOGIC (NEW!) ---
-    // ========================================================
-    const adminSocket = io("http://127.0.0.1:5000");
-    const adminLiveScreen = document.getElementById('admin-live-screen');
-    const existingVideoPlayer = document.querySelector('video'); 
+}); // end DOMContentLoaded
 
-    adminSocket.on('admin_live_feed', function(data) {
-        // Hide the normal video player
-        if (existingVideoPlayer) {
-            existingVideoPlayer.style.display = 'none';
-        }
-        // Show the live stream screen and update the image 5 times a second!
-        if (adminLiveScreen) {
-            adminLiveScreen.style.display = 'block';
-            adminLiveScreen.src = data.image;
-        }
-    });
 
-    // --- CATCH THE LIVE CRASH ALERT! ---
-    adminSocket.on('live_crash_alert', function(data) {
-        console.log("🚨 CRASH SIGNAL RECEIVED FROM BACKEND:", data);
-        
-        // 1. Flash the screen red briefly to get the Admin's attention
-        const originalBg = document.body.style.backgroundColor;
-        document.body.style.transition = "background-color 0.2s";
-        document.body.style.backgroundColor = "#7f1d1d"; 
-        setTimeout(() => {
-            document.body.style.backgroundColor = originalBg; 
-        }, 500);
-
-        // 2. Add to Dashboard Alert List (Beside the video player)
-        const alertList = document.getElementById("alertList");
-        if (alertList) {
-            const li = document.createElement("li");
-            li.style.backgroundColor = "rgba(239, 68, 68, 0.2)"; // Red tint
-            li.style.borderLeft = "4px solid #ef4444";
-            li.style.padding = "10px";
-            li.style.marginBottom = "8px";
-            li.style.borderRadius = "4px";
-            
-            li.innerHTML = `
-                <span class="alert-time" style="color: #ef4444; font-weight: bold; animation: pulse 1s infinite;">LIVE URGENT</span>
-                <span class="tag-crash">[${data.type.toUpperCase()}]</span> 
-                <strong style="color: #fca5a5;">${data.text}</strong>
-                <br>
-                <a href="${data.maps_link}" target="_blank" style="display: inline-block; margin-top: 8px; background: #2563eb; color: white; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-size: 0.85rem; font-weight: bold;">
-                    📍 Open Live GPS in Google Maps
-                </a>
-            `;
-            alertList.prepend(li);
-            
-            // Update the Crash Counter stat!
-            const crashStatEl = document.getElementById("statCrashes");
-            if (crashStatEl) {
-                crashStatEl.textContent = parseInt(crashStatEl.textContent || 0) + 1;
-            }
-        }
-        
-        // 3. HUMAN IN THE LOOP: Push evidence to Violation Logs
-        if (typeof globalSessionLogs !== 'undefined') {
-            globalSessionLogs.unshift(data); // Add to memory
-            
-            const logsTableBody = document.getElementById("logsTableBody");
-            if (logsTableBody) {
-                // Remove the empty state message if it exists
-                if (logsTableBody.innerHTML.includes("No violations recorded")) {
-                    logsTableBody.innerHTML = "";
-                }
-                
-                // Inject the row with the evidence image and WhatsApp button
-                const tr = document.createElement("tr");
-                tr.innerHTML = `
-                    <td style="font-weight:600; color:#ef4444;">${data.time}</td>
-                    <td><span class="tag-crash">[CRASH]</span></td>
-                    <td>${data.text} 
-                        <br>
-                        <a href="${data.maps_link}" target="_blank" style="font-size: 0.85rem; color: #3b82f6;">📍 View Map</a>
-                        <br>
-                        <button onclick="sendWhatsAppSOS('${data.time}', '${data.text}', '${data.image}')" 
-                            style="background: #25D366; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-top: 8px; font-weight: bold; font-size: 0.85rem;">
-                            💬 Verify & Dispatch Ambulance
-                        </button>
-                    </td>
-                    <td>
-                        <a href="${data.image}" target="_blank">
-                            <img src="${data.image}" class="evidence-thumb" style="width: 100px; border-radius: 4px; border: 2px solid #ef4444;" title="Click to verify">
-                        </a>
-                    </td>
-                `;
-                logsTableBody.prepend(tr); // Put it at the top of the logs
-            }
-        }
-    });
-
-}); // <--- THIS IS THE END OF YOUR DOMContentLoaded BLOCK! Do not delete this!
-
-// --- Global Function to Send SOS via WhatsApp ---
+// ── WHATSAPP SOS (global) ─────────────────────────────────────────────────────
 async function sendWhatsAppSOS(time, text, image_url, lat, lon) {
-    // Confirm before dispatching (human-in-the-loop)
     const confirmed = confirm(
-        "⚠️ CONFIRM DISPATCH\n\n" +
-        "You are about to send an emergency WhatsApp alert to the ambulance driver.\n\n" +
-        "Incident: " + text + "\n" +
-        "Time: " + time + "\n\n" +
-        "Are you sure this is a real accident?"
+        "⚠️ CONFIRM DISPATCH\n\nYou are about to send an emergency WhatsApp alert.\n\n" +
+        "Incident: " + text + "\n\nAre you sure this is a real accident?"
     );
     if (!confirmed) return;
 
-    // Show loading state on button
     const btn = event.target;
-    const originalText = btn.innerHTML;
+    const orig = btn.innerHTML;
     btn.innerHTML = "⏳ Sending...";
-    btn.disabled = true;
+    btn.disabled  = true;
 
-    // Extract lat/lon from text if not passed directly
-    // (live crash alerts embed coords in the description)
-    let finalLat = lat || null;
-    let finalLon = lon || null;
+    // Extract coords from text if not passed directly
+    let finalLat = lat || null, finalLon = lon || null;
     if (!finalLat) {
-        const coordMatch = text.match(/([-\d.]+),\s*([-\d.]+)/);
-        if (coordMatch) {
-            finalLat = coordMatch[1];
-            finalLon = coordMatch[2];
-        }
+        const m = text.match(/([-\d.]+),\s*([-\d.]+)/);
+        if (m) { finalLat = m[1]; finalLon = m[2]; }
     }
 
     try {
-        const response = await fetch("http://127.0.0.1:5000/send_whatsapp", {
+        const res  = await fetch("http://127.0.0.1:5000/send_whatsapp", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                time:      time,
-                text:      text,
-                image_url: image_url,
-                lat:       finalLat,
-                lon:       finalLon
-            })
+            body: JSON.stringify({ time, text, image_url, lat: finalLat, lon: finalLon })
         });
-
-        const data = await response.json();
-        if (response.ok) {
-            btn.innerHTML = "✅ Sent!";
-            btn.style.background = "#16a34a";
-            setTimeout(() => {
-                btn.innerHTML = originalText;
-                btn.style.background = "#25D366";
-                btn.disabled = false;
-            }, 4000);
-            console.log("WhatsApp SOS sent, SID:", data.sid);
+        const data = await res.json();
+        if (res.ok) {
+            btn.innerHTML         = "✅ Sent!";
+            btn.style.background  = "#16a34a";
+            setTimeout(() => { btn.innerHTML = orig; btn.style.background = "#25D366"; btn.disabled = false; }, 4000);
         } else {
             btn.innerHTML = "❌ Failed";
             btn.style.background = "#dc2626";
             btn.disabled = false;
-            alert("❌ WhatsApp Error: " + (data.error || "Unknown error"));
+            alert("WhatsApp Error: " + (data.error || "Unknown"));
         }
-    } catch (error) {
-        console.error("SOS Error:", error);
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-        alert("❌ Cannot connect to server. Is it running?");
+    } catch {
+        btn.innerHTML = orig;
+        btn.disabled  = false;
+        alert("❌ Cannot connect to server.");
     }
 }

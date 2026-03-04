@@ -2,80 +2,52 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GUARDIAN Live Bus Feed</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
-    <style>
-        body { background-color: #0f172a; color: white; font-family: sans-serif; text-align: center; margin: 0; padding: 20px; }
-        video { width: 100%; max-width: 600px; border-radius: 8px; border: 2px solid #3b82f6; margin-top: 10px; }
-        .status { background: #1e293b; padding: 15px; border-radius: 8px; margin-top: 20px; font-weight: bold; }
-        #gps-status { color: #10b981; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>GUARDIAN — Bus Feed</title>
+    <link rel="stylesheet" href="mobile_stream.css">
 </head>
 <body>
-    <h2>🚌 Live Bus Telemetry</h2>
-    
-    <video id="video" autoplay playsinline></video>
-    <canvas id="canvas" style="display:none;"></canvas>
+    <div class="hud">
+        <div class="hud-top">
+            <div class="brand">⬡ GUARDIAN</div>
+            <div class="bus-badge" id="busBadge">BUS —</div>
+        </div>
 
-    <div class="status">
-        📡 Hardware GPS Status:<br>
-        <span id="gps-status">Requesting Location Permission...</span>
+        <div class="cam-wrap">
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="scan-line"></div>
+            <div class="corner tl"></div>
+            <div class="corner tr"></div>
+            <div class="corner bl"></div>
+            <div class="corner br"></div>
+        </div>
+
+        <div class="status-bar">
+            <div class="pill" id="connPill">
+                <span class="dot"></span>
+                <span id="connLabel">Connecting...</span>
+            </div>
+            <div class="pill">
+                <span class="dot gps-dot"></span>
+                <span id="gpsLabel">GPS...</span>
+            </div>
+            <div class="pill">
+                <span class="dot ai-dot"></span>
+                <span id="aiLabel">Loading AI...</span>
+            </div>
+        </div>
+
+        <div class="crash-overlay" id="crashOverlay">
+            <div class="crash-icon">💥</div>
+            <div class="crash-title">CRASH DETECTED</div>
+            <div class="crash-sub" id="crashSub">Alerting dispatch...</div>
+        </div>
     </div>
 
-    <script>
-        const socket = io();
-        const video = document.getElementById('video');
-        const canvas = document.getElementById('canvas');
-        const context = canvas.getContext('2d');
-        const gpsStatus = document.getElementById('gps-status');
-
-        let currentLat = null;
-        let currentLon = null;
-
-        // 1. HOOK INTO HARDWARE GPS
-        if (navigator.geolocation) {
-            navigator.geolocation.watchPosition((position) => {
-                currentLat = position.coords.latitude;
-                currentLon = position.coords.longitude;
-                gpsStatus.innerText = `Lat: ${currentLat.toFixed(5)} | Lon: ${currentLon.toFixed(5)}`;
-                
-                // Send GPS to the Python Backend!
-                socket.emit('gps_update', { lat: currentLat, lon: currentLon });
-            }, (err) => {
-                gpsStatus.innerText = "❌ GPS Permission Denied or Error!";
-                gpsStatus.style.color = "#ef4444";
-            }, { enableHighAccuracy: true });
-        } else {
-            gpsStatus.innerText = "Geolocation not supported by this browser.";
-        }
-
-        // 2. HOOK INTO PHONE CAMERA
-        // We add "width" and "height" to force an HD Landscape (16:9) aspect ratio!
-        navigator.mediaDevices.getUserMedia({ 
-            video: { 
-                facingMode: "environment",
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
-            } 
-        })
-            .then(stream => {
-                video.srcObject = stream;
-                
-                // 3. THE FRAME CAPTURE LOOP
-                setInterval(() => {
-                    // COMPRESSION HACK: We divide the canvas size by 2. 
-                    // This makes the file 75% smaller for lightning-fast internet transmission!
-                    canvas.width = video.videoWidth / 2; 
-                    canvas.height = video.videoHeight / 2;
-                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    
-                    // Compress to JPEG at 40% quality (0.4) instead of 50%
-                    const frameData = canvas.toDataURL('image/jpeg', 0.4); 
-                    socket.emit('video_frame', { image: frameData });
-                }, 250); // Changed to 250ms (4 Frames Per Second) to give the network breathing room
-                
-            }).catch(err => console.error("Camera error:", err));
-    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.2.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
+    <script src="mobile_stream.js"></script>
 </body>
 </html>
